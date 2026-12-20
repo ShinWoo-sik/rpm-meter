@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="author" content="Naches" />
+  <title>음향 회전수(RPM) 측정기</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-sub: #0b1120;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #a78bfa;
+      --good: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 14px;
+    }
+    .container {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    header {
+      text-align: center;
+      padding: 4px 0;
+    }
+    header h1 { font-size: 1.25rem; font-weight: 700; }
+    header p { font-size: 0.82rem; color: var(--muted); margin-top: 3px; }
+
+    /* 상단 화면 전환 탭 */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--card);
+      padding: 5px;
+      border-radius: 12px;
+    }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      padding: 10px 6px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 700;
+    }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .screen.active { display: flex; }
+
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.28);
+    }
+
+    .rpm-display {
+      text-align: center;
+      padding: 8px 0;
+    }
+    .rpm-value {
+      font-size: 3.8rem;
+      font-weight: 800;
+      letter-spacing: -2px;
+      color: var(--accent);
+      line-height: 1;
+    }
+    .rpm-unit {
+      font-size: 1rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .metric-box {
+      background: rgba(15, 23, 42, 0.65);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+    .metric-label { font-size: 0.75rem; color: var(--muted); }
+    .metric-val { font-size: 1.05rem; font-weight: 700; margin-top: 4px; }
+
+    .graph-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .canvas-label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    canvas {
+      width: 100%;
+      height: 92px;
+      background: var(--card-sub);
+      border-radius: 10px;
+      display: block;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.88rem;
+      gap: 10px;
+    }
+    select {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.86rem;
+    }
+
+    .action-btn {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .action-btn:active { opacity: 0.85; }
+    .btn-start { background: var(--accent); color: #0f172a; }
+    .btn-stop { background: var(--danger); color: #fff; }
+
+    /* 파일 업로드 UI */
+    .file-drop {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1.5px dashed var(--border);
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 12px;
+      padding: 18px 12px;
+      cursor: pointer;
+      text-align: center;
+      transition: border-color 0.2s;
+    }
+    .file-drop:hover { border-color: var(--accent); }
+    .file-drop strong { color: var(--accent); font-size: 0.95rem; }
+    .file-drop span { font-size: 0.78rem; color: var(--muted); }
+    input[type="file"] { display: none; }
+
+    audio {
+      width: 100%;
+      height: 38px;
+      margin-top: 8px;
+      border-radius: 8px;
+    }
+
+    .status {
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+      min-height: 1.2em;
+      line-height: 1.4;
+    }
+
+    /* 원리 및 팁 화면 스타일 */
+    .guide-card h2 {
+      font-size: 1rem;
+      color: var(--accent);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .guide-card p {
+      font-size: 0.87rem;
+      color: #cbd5e1;
+      line-height: 1.6;
+      margin-bottom: 8px;
+    }
+    .guide-card p:last-child { margin-bottom: 0; }
+    .guide-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .guide-list li {
+      background: rgba(15, 23, 42, 0.6);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 8px 8px 0;
+      padding: 10px 12px;
+      font-size: 0.85rem;
+      line-height: 1.55;
+      color: #cbd5e1;
+    }
+    .guide-list li strong {
+      color: var(--text);
+      display: block;
+      margin-bottom: 3px;
+    }
+    .tip-list li {
+      border-left-color: var(--good);
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+
+    /* 하단 작성자 정보 */
+    footer {
+      text-align: center;
+      font-size: 0.76rem;
+      color: var(--muted);
+      padding: 6px 0 10px;
+      opacity: 0.85;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>음향 RPM 측정기</h1>
+      <p>회전 장비 주기 소음 분석 (15 ~ 150 RPM)</p>
+    </header>
+
+    <!-- 화면 전환 탭 -->
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-target="screen-live">실시간 측정</button>
+      <button class="tab-btn" data-target="screen-file">파일 분석</button>
+      <button class="tab-btn" data-target="screen-guide">원리 · 팁</button>
+    </nav>
+
+    <!-- 1. 실시간 측정 화면 -->
+    <section id="screen-live" class="screen active">
+      <div class="card">
+        <div class="rpm-display">
+          <div id="liveRpm" class="rpm-value">--.-</div>
+          <div class="rpm-unit">RPM</div>
+        </div>
+        <div class="metrics">
+          <div class="metric-box">
+            <div class="metric-label">회전 주기</div>
+            <div id="livePeriod" class="metric-val">-.- 초</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">주기 신뢰도</div>
+            <div id="liveConf" class="metric-val">0%</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card graph-group">
+        <div>
+          <div class="canvas-label">
+            <span>실시간 소리 파형 (필터 통과)</span>
+            <span id="liveDb">대기 중</span>
+          </div>
+          <canvas id="liveWaveCanvas"></canvas>
+        </div>
+        <div>
+          <div class="canvas-label">
+            <span>음량 포락선 (최근 12초)</span>
+            <span id="liveBufStatus">0.0s / 12s</span>
+          </div>
+          <canvas id="liveEnvCanvas"></canvas>
+        </div>
+      </div>
+
+      <div class="card controls">
+        <div class="row">
+          <label for="livePulses">1회전당 소리 횟수 (분주비)</label>
+          <select id="livePulses">
+            <option value="1" selected>1회 (기본)</option>
+            <option value="2">2회 (대칭 날개/리프터)</option>
+            <option value="3">3회</option>
+            <option value="4">4회</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="liveBand">필터 대역 (배경소음 차단)</label>
+          <select id="liveBand">
+            <option value="300-4000" selected>표준 (300 ~ 4000 Hz)</option>
+            <option value="800-6000">고주파 강조 (800 ~ 6000 Hz)</option>
+            <option value="100-1500">저중음 강조 (100 ~ 1500 Hz)</option>
+          </select>
+        </div>
+        <button id="toggleBtn" class="action-btn btn-start">측정 시작</button>
+        <div id="liveStatus" class="status">마이크 권한을 허용하고 장비 근처에 대세요.</div>
+      </div>
+    </section>
+
+    <!-- 2. 파일 분석 화면 -->
+    <section id="screen-file" class="screen">
+      <div class="card">
+        <label class="file-drop" for="audioFileInput">
+          <strong>오디오 파일 선택하기</strong>
+          <span id="fileNameLabel">WAV, MP3, M4A 등 녹음 파일 지원 (최대 60초 구간 분석)</span>
+        </label>
+        <input type="file" id="audioFileInput" accept="audio/*" />
+        <audio id="audioPlayer" controls style="display:none;"></audio>
+      </div>
+
+      <div class="card">
+        <div class="rpm-display">
+          <div id="fileRpm" class="rpm-value">--.-</div>
+          <div class="rpm-unit">RPM</div>
+        </div>
+        <div class="metrics">
+          <div class="metric-box">
+            <div class="metric-label">회전 주기</div>
+            <div id="filePeriod" class="metric-val">-.- 초</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">주기 신뢰도</div>
+            <div id="fileConf" class="metric-val">0%</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card graph-group">
+        <div>
+          <div class="canvas-label">
+            <span>파일 전체 소리 파형</span>
+            <span id="fileDurLabel">-</span>
+          </div>
+          <canvas id="fileWaveCanvas"></canvas>
+        </div>
+        <div>
+          <div class="canvas-label">
+            <span>추출된 음량 포락선 (점선: 검출 주기)</span>
+            <span id="filePeakLabel">-</span>
+          </div>
+          <canvas id="fileEnvCanvas"></canvas>
+        </div>
+      </div>
+
+      <div class="card controls">
+        <div class="row">
+          <label for="filePulses">1회전당 소리 횟수 (분주비)</label>
+          <select id="filePulses">
+            <option value="1" selected>1회 (기본)</option>
+            <option value="2">2회 (대칭 날개/리프터)</option>
+            <option value="3">3회</option>
+            <option value="4">4회</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="fileBand">필터 대역 (배경소음 차단)</label>
+          <select id="fileBand">
+            <option value="300-4000" selected>표준 (300 ~ 4000 Hz)</option>
+            <option value="800-6000">고주파 강조 (800 ~ 6000 Hz)</option>
+            <option value="100-1500">저중음 강조 (100 ~ 1500 Hz)</option>
+          </select>
+        </div>
+        <div id="fileStatus" class="status">녹음된 오디오 파일을 불러오면 자동으로 RPM을 계산합니다.</div>
+      </div>
+    </section>
+
+    <!-- 3. 원리 및 팁 화면 -->
+    <section id="screen-guide" class="screen">
+      <div class="card guide-card">
+        <h2>1. 왜 일반 주파수 분석(FFT)이 아닌가요?</h2>
+        <p>
+          15~150 RPM은 주파수로 환산하면 <span class="badge">0.25 ~ 2.5 Hz</span>의 초저주파입니다.
+          스마트폰 마이크는 물리적으로 20 Hz 이하 소리를 거의 수음하지 못하므로, 단순 FFT로는 저속 회전수를 찾을 수 없습니다.
+        </p>
+        <p>
+          대신 회전할 때 주기적으로 커졌다 작아지는 <strong>고주파 마찰음·충격음의 크기 변화(포락선)</strong>를 추적해 RPM을 산출합니다.
+        </p>
+      </div>
+
+      <div class="card guide-card">
+        <h2>2. 3단계 신호 처리 원리</h2>
+        <ul class="guide-list">
+          <li>
+            <strong>① 대역 통과 필터 (Bandpass Filter)</strong>
+            주변 집진기·모터의 저주파 웅웅거림을 잘라내고, 장비 회전음이 뚜렷하게 실리는 대역(기본 300~4,000 Hz)만 통과시킵니다.
+          </li>
+          <li>
+            <strong>② 포락선 추출 (Envelope)</strong>
+            필터를 통과한 소리의 순간 크기(RMS)를 초당 50회(20ms 간격)로 기록해, 소리의 리듬을 부드러운 파형으로 변환합니다.
+          </li>
+          <li>
+            <strong>③ 자기상관 분석 & 옥타브 보정</strong>
+            포락선 파형을 자기 자신과 시간차(Lag)를 두고 겹쳐 보아 가장 일치하는 주기(T)를 찾고, <strong>RPM = 60 / (T × 분주비)</strong>로 계산합니다. 2배 주기로 오인하는 옥타브 오류도 자동 보정합니다.
+          </li>
+        </ul>
+      </div>
+
+      <div class="card guide-card">
+        <h2>3. 현장 측정 정확도를 높이는 팁</h2>
+        <ul class="guide-list tip-list">
+          <li>
+            <strong>초기 10~12초는 가만히 대기</strong>
+            15~30 RPM처럼 느린 장비는 1회전에 2~4초가 걸립니다. 최소 2~3회전 이상 데이터가 쌓여야 신뢰도가 올라가므로 10초 이상 측정하세요.
+          </li>
+          <li>
+            <strong>두 가지 그래프를 눈으로 확인</strong>
+            위쪽 <em>소리 파형</em>이 위아래 끝에 꽉 차서 잘리지 않도록 거리를 조절하고, 아래쪽 <em>음량 포락선</em>에 규칙적인 봉우리가 보이면 정확도가 높습니다.
+          </li>
+          <li>
+            <strong>배경 소음이 클 때는 필터 변경</strong>
+            집진기나 팬 소리가 큰 현장에서는 필터를 <strong>고주파 강조 (800~6000 Hz)</strong>로 바꾸면 볼·분말 충격음이나 베어링 마찰음만 도드라져 신뢰도가 크게 개선됩니다.
+          </li>
+          <li>
+            <strong>실제보다 2배·3배 높게 나온다면?</strong>
+            블렌더 날개나 볼밀 내부 리프터가 대칭 구조여서 1회전에 소리가 2번 이상 나는 경우입니다. <strong>분주비</strong>를 2~4회로 맞춰 주세요.
+          </li>
+          <li>
+            <strong>파일 분석 활용</strong>
+            현장에서 휴대폰 기본 녹음기로 15~30초 녹음한 뒤 <em>파일 분석</em> 탭에서 불러오면, 포락선 위의 점선(검출 주기)과 실제 봉우리가 일치하는지 정밀하게 검증할 수 있습니다.
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <footer>
+      작성자: Naches &middot; 2026-12-20
+    </footer>
+  </div>
+
+  <script>
+    const MIN_RPM = 15;
+    const MAX_RPM = 150;
+    const BUFFER_SECONDS = 12;
+    const SAMPLE_INTERVAL_MS = 20; // 50Hz 포락선 샘플링
+    const MAX_FILE_SEC = 60;       // 파일 분석 최대 구간(초)
+
+    // --- 화면 전환 탭 로직 ---
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const screens = document.querySelectorAll('.screen');
+
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        tabBtns.forEach(b => b.classList.remove('active'));
+        screens.forEach(s => s.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.target).classList.add('active');
+
+        resizeAllCanvases();
+        if (lastFileAnalysis) {
+          drawFileWave(lastFileAnalysis.rawSamples);
+          drawFileEnvelope(lastFileAnalysis.env, lastFileAnalysis.fs, lastFileAnalysis.result);
+        }
+      });
+    });
+
+    // --- 캔버스 초기화 ---
+    const canvases = [
+      document.getElementById('liveWaveCanvas'),
+      document.getElementById('liveEnvCanvas'),
+      document.getElementById('fileWaveCanvas'),
+      document.getElementById('fileEnvCanvas')
+    ];
+
+    function resizeCanvas(c) {
+      if (!c || c.clientWidth === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      c.width = c.clientWidth * dpr;
+      c.height = c.clientHeight * dpr;
+      const ctx = c.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function resizeAllCanvases() {
+      canvases.forEach(resizeCanvas);
+    }
+    window.addEventListener('resize', () => {
+      resizeAllCanvases();
+      if (lastFileAnalysis) {
+        drawFileWave(lastFileAnalysis.rawSamples);
+        drawFileEnvelope(lastFileAnalysis.env, lastFileAnalysis.fs, lastFileAnalysis.result);
+      }
+    });
+    resizeAllCanvases();
+
+    // --- 공통 자기상관 RPM 추정 엔진 ---
+    function estimateRpmFromEnvelope(rawEnv, fs, pulses) {
+      const n = rawEnv.length;
+      if (n < 50) return null;
+
+      // 1. 평균 제거(DC 제거) + 3점 이동평균 스무딩
+      let mean = 0;
+      for (let i = 0; i < n; i++) mean += rawEnv[i];
+      mean /= n;
+
+      const x = new Float32Array(n);
+      for (let i = 1; i < n - 1; i++) {
+        x[i] = ((rawEnv[i - 1] + rawEnv[i] + rawEnv[i + 1]) / 3) - mean;
+      }
+
+      // 2. 탐색 Lag 범위
+      const minPulsePeriod = 60 / (MAX_RPM * pulses);
+      const maxPulsePeriod = 60 / (MIN_RPM * pulses);
+      const minLag = Math.max(3, Math.floor(minPulsePeriod * fs));
+      const maxLag = Math.min(Math.floor(n * 0.65), Math.ceil(maxPulsePeriod * fs));
+      if (maxLag <= minLag) return null;
+
+      // 3. 정규화 자기상관 (Pearson)
+      const corr = new Float32Array(maxLag + 1);
+      let bestLag = -1;
+      let maxCorr = -1;
+
+      for (let lag = minLag; lag <= maxLag; lag++) {
+        let num = 0, den1 = 0, den2 = 0;
+        const limit = n - lag;
+        for (let i = 0; i < limit; i++) {
+          const a = x[i];
+          const b = x[i + lag];
+          num += a * b;
+          den1 += a * a;
+          den2 += b * b;
+        }
+        const denom = Math.sqrt(den1 * den2);
+        const r = denom > 1e-12 ? num / denom : 0;
+        corr[lag] = r;
+
+        if (r > maxCorr) {
+          maxCorr = r;
+          bestLag = lag;
+        }
+      }
+
+      if (bestLag < 0) return null;
+
+      // 4. 옥타브 오류 보정 (2배 주기 피크 방지)
+      const halfLag = Math.round(bestLag / 2);
+      if (halfLag >= minLag && corr[halfLag] >= maxCorr * 0.85) {
+        bestLag = halfLag;
+        maxCorr = corr[halfLag];
+      }
+
+      // 5. 포물선 보간
+      let refinedLag = bestLag;
+      if (bestLag > minLag && bestLag < maxLag) {
+        const y1 = corr[bestLag - 1];
+        const y2 = corr[bestLag];
+        const y3 = corr[bestLag + 1];
+        const denom = (y1 - 2 * y2 + y3);
+        if (Math.abs(denom) > 1e-9) {
+          refinedLag = bestLag + 0.5 * (y1 - y3) / denom;
+        }
+      }
+
+      const pulsePeriodSec = refinedLag / fs;
+      const revPeriodSec = pulsePeriodSec * pulses;
+      const rpm = 60 / revPeriodSec;
+      const confidence = Math.max(0, Math.min(100, Math.round(maxCorr * 100)));
+
+      return { rpm, revPeriodSec, pulsePeriodSec, confidence };
+    }
+
+    function setConfidenceColor(el, conf) {
+      el.textContent = `${conf}%`;
+      el.style.color = conf >= 45 ? 'var(--good)' : (conf >= 25 ? 'var(--warn)' : 'var(--danger)');
+    }
+
+    // =========================================================
+    // 1. 실시간 측정 (Live Mic)
+    // =========================================================
+    let audioCtx = null;
+    let mediaStream = null;
+    let analyser = null;
+    let highpass = null;
+    let lowpass = null;
+    let timerId = null;
+    let isRunning = false;
+    let envData = [];
+    let rpmHistory = [];
+
+    const liveRpmEl = document.getElementById('liveRpm');
+    const livePeriodEl = document.getElementById('livePeriod');
+    const liveConfEl = document.getElementById('liveConf');
+    const liveDbEl = document.getElementById('liveDb');
+    const liveBufStatusEl = document.getElementById('liveBufStatus');
+    const liveStatusEl = document.getElementById('liveStatus');
+    const livePulsesEl = document.getElementById('livePulses');
+    const liveBandEl = document.getElementById('liveBand');
+    const toggleBtn = document.getElementById('toggleBtn');
+    const liveWaveCanvas = document.getElementById('liveWaveCanvas');
+    const liveEnvCanvas = document.getElementById('liveEnvCanvas');
+
+    function applyLiveBand() {
+      if (!highpass || !lowpass) return;
+      const [low, high] = liveBandEl.value.split('-').map(Number);
+      highpass.frequency.value = low;
+      lowpass.frequency.value = high;
+    }
+    liveBandEl.addEventListener('change', applyLiveBand);
+
+    async function startLive() {
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          }
+        });
+
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+        const source = audioCtx.createMediaStreamSource(mediaStream);
+        highpass = audioCtx.createBiquadFilter();
+        highpass.type = 'highpass';
+        lowpass = audioCtx.createBiquadFilter();
+        lowpass.type = 'lowpass';
+        applyLiveBand();
+
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 1024;
+
+        source.connect(highpass);
+        highpass.connect(lowpass);
+        lowpass.connect(analyser);
+
+        envData = [];
+        rpmHistory = [];
+        isRunning = true;
+
+        toggleBtn.textContent = '측정 중지';
+        toggleBtn.className = 'action-btn btn-stop';
+        liveStatusEl.textContent = '초기 데이터 수집 중... (약 6~10초 소요)';
+
+        const timeBuf = new Float32Array(analyser.fftSize);
+        let tick = 0;
+
+        timerId = setInterval(() => {
+          analyser.getFloatTimeDomainData(timeBuf);
+          let sumSq = 0;
+          for (let i = 0; i < timeBuf.length; i++) sumSq += timeBuf[i] * timeBuf[i];
+          const rms = Math.sqrt(sumSq / timeBuf.length);
+          const db = rms > 1e-6 ? Math.round(20 * Math.log10(rms)) : -90;
+          liveDbEl.textContent = `${db} dBFS`;
+
+          const now = performance.now();
+          envData.push({ t: now, v: rms });
+
+          const cutoff = now - BUFFER_SECONDS * 1000;
+          while (envData.length > 0 && envData[0].t < cutoff) envData.shift();
+
+          drawLiveWave(timeBuf);
+          drawLiveEnvelope();
+
+          tick++;
+          if (tick % 12 === 0) updateLiveRpm();
+        }, SAMPLE_INTERVAL_MS);
+
+      } catch (err) {
+        liveStatusEl.textContent = '마이크 접근 실패: HTTPS 환경 및 마이크 권한을 확인하세요.';
+        console.error(err);
+      }
+    }
+
+    function stopLive() {
+      isRunning = false;
+      if (timerId) clearInterval(timerId);
+      if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
+      if (audioCtx) audioCtx.close();
+      audioCtx = null;
+
+      toggleBtn.textContent = '측정 시작';
+      toggleBtn.className = 'action-btn btn-start';
+      liveDbEl.textContent = '중지됨';
+      liveStatusEl.textContent = '측정이 중지되었습니다.';
+    }
+
+    toggleBtn.addEventListener('click', () => (isRunning ? stopLive() : startLive()));
+
+    function updateLiveRpm() {
+      const n = envData.length;
+      if (n < 50) return;
+      const dur = (envData[n - 1].t - envData[0].t) / 1000;
+      liveBufStatusEl.textContent = `${dur.toFixed(1)}s / ${BUFFER_SECONDS}s`;
+      if (dur < 5.0) return;
+
+      const fs = (n - 1) / dur;
+      const values = envData.map(d => d.v);
+      const res = estimateRpmFromEnvelope(values, fs, Number(livePulsesEl.value));
+      if (!res) return;
+
+      setConfidenceColor(liveConfEl, res.confidence);
+
+      if (res.confidence >= 25 && res.rpm >= MIN_RPM && res.rpm <= MAX_RPM) {
+        rpmHistory.push(res.rpm);
+        if (rpmHistory.length > 5) rpmHistory.shift();
+        const sorted = [...rpmHistory].sort((a, b) => a - b);
+        const stableRpm = sorted[Math.floor(sorted.length / 2)];
+
+        liveRpmEl.textContent = stableRpm.toFixed(1);
+        livePeriodEl.textContent = `${(60 / stableRpm).toFixed(2)} 초`;
+        liveStatusEl.textContent = res.confidence >= 45
+          ? '주기 신호가 안정적으로 감지되고 있습니다.'
+          : '신호가 다소 약합니다. 마이크를 장비에 더 가까이 대보세요.';
+      } else {
+        liveStatusEl.textContent = '뚜렷한 주기 소음이 감지되지 않습니다.';
+      }
+    }
+
+    function drawLiveWave(buf) {
+      const w = liveWaveCanvas.clientWidth;
+      const h = liveWaveCanvas.clientHeight;
+      if (w === 0) return;
+      const ctx = liveWaveCanvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+
+      // 중앙 기준선
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, h / 2);
+      ctx.lineTo(w, h / 2);
+      ctx.stroke();
+
+      // 파형 자동 스케일(최소 0.05)
+      let peak = 0.05;
+      for (let i = 0; i < buf.length; i++) {
+        const a = Math.abs(buf[i]);
+        if (a > peak) peak = a;
+      }
+
+      ctx.strokeStyle = '#a78bfa';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let i = 0; i < buf.length; i++) {
+        const x = (i / (buf.length - 1)) * w;
+        const y = h / 2 - (buf[i] / peak) * (h * 0.42);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    function drawLiveEnvelope() {
+      const w = liveEnvCanvas.clientWidth;
+      const h = liveEnvCanvas.clientHeight;
+      if (w === 0 || envData.length < 2) return;
+      const ctx = liveEnvCanvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+
+      let maxV = 0.001;
+      for (let i = 0; i < envData.length; i++) {
+        if (envData[i].v > maxV) maxV = envData[i].v;
+      }
+
+      ctx.beginPath();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < envData.length; i++) {
+        const x = (i / (envData.length - 1)) * w;
+        const y = h - (envData[i].v / maxV) * (h - 14) - 7;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    // =========================================================
+    // 2. 오디오 파일 분석 (Audio File)
+    // =========================================================
+    const audioFileInput = document.getElementById('audioFileInput');
+    const fileNameLabel = document.getElementById('fileNameLabel');
+    const audioPlayer = document.getElementById('audioPlayer');
+    const fileRpmEl = document.getElementById('fileRpm');
+    const filePeriodEl = document.getElementById('filePeriod');
+    const fileConfEl = document.getElementById('fileConf');
+    const fileDurLabel = document.getElementById('fileDurLabel');
+    const filePeakLabel = document.getElementById('filePeakLabel');
+    const filePulsesEl = document.getElementById('filePulses');
+    const fileBandEl = document.getElementById('fileBand');
+    const fileStatusEl = document.getElementById('fileStatus');
+    const fileWaveCanvas = document.getElementById('fileWaveCanvas');
+    const fileEnvCanvas = document.getElementById('fileEnvCanvas');
+
+    let loadedAudioBuffer = null;
+    let lastFileAnalysis = null;
+    let objectUrl = null;
+
+    audioFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      fileNameLabel.textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
+      fileStatusEl.textContent = '오디오 파일 디코딩 및 필터링 중...';
+
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = URL.createObjectURL(file);
+      audioPlayer.src = objectUrl;
+      audioPlayer.style.display = 'block';
+
+      try {
+        const arrayBuf = await file.arrayBuffer();
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        const tempCtx = new AudioContextClass();
+        loadedAudioBuffer = await tempCtx.decodeAudioData(arrayBuf);
+        await tempCtx.close();
+
+        await runFileAnalysis();
+      } catch (err) {
+        fileStatusEl.textContent = '파일을 읽을 수 없습니다. 브라우저가 지원하는 오디오 형식(WAV/MP3/M4A)인지 확인하세요.';
+        console.error(err);
+      }
+    });
+
+    filePulsesEl.addEventListener('change', () => {
+      if (loadedAudioBuffer) runFileAnalysis();
+    });
+    fileBandEl.addEventListener('change', () => {
+      if (loadedAudioBuffer) runFileAnalysis();
+    });
+
+    async function runFileAnalysis() {
+      if (!loadedAudioBuffer) return;
+
+      const sr = loadedAudioBuffer.sampleRate;
+      const totalDur = loadedAudioBuffer.duration;
+      const analyzeDur = Math.min(totalDur, MAX_FILE_SEC);
+      const length = Math.floor(analyzeDur * sr);
+
+      fileDurLabel.textContent = totalDur > MAX_FILE_SEC
+        ? `총 ${totalDur.toFixed(1)}초 중 앞 ${MAX_FILE_SEC}초`
+        : `${totalDur.toFixed(1)}초`;
+
+      if (analyzeDur < 4.5) {
+        fileStatusEl.textContent = '녹음 길이가 너무 짧습니다. 최소 5초 이상(저속 장비는 10초 이상) 녹음 파일을 사용해 주세요.';
+        return;
+      }
+
+      // OfflineAudioContext로 실시간과 동일한 대역 통과 필터 적용
+      const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      const offline = new OfflineCtx(1, length, sr);
+
+      const src = offline.createBufferSource();
+      src.buffer = loadedAudioBuffer;
+
+      const [lowFreq, highFreq] = fileBandEl.value.split('-').map(Number);
+      const hp = offline.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = lowFreq;
+
+      const lp = offline.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = highFreq;
+
+      src.connect(hp);
+      hp.connect(lp);
+      lp.connect(offline.destination);
+      src.start(0);
+
+      const rendered = await offline.startRendering();
+      const filtered = rendered.getChannelData(0);
+
+      // 50Hz(20ms) 간격으로 RMS 포락선 추출
+      const envFs = 50;
+      const hop = Math.max(1, Math.floor(sr / envFs));
+      const numFrames = Math.floor(filtered.length / hop);
+      const env = new Float32Array(numFrames);
+
+      for (let f = 0; f < numFrames; f++) {
+        let sumSq = 0;
+        const start = f * hop;
+        const end = Math.min(start + hop, filtered.length);
+        for (let i = start; i < end; i++) {
+          sumSq += filtered[i] * filtered[i];
+        }
+        env[f] = Math.sqrt(sumSq / (end - start));
+      }
+
+      const actualFs = sr / hop;
+      const pulses = Number(filePulsesEl.value);
+      const result = estimateRpmFromEnvelope(env, actualFs, pulses);
+
+      lastFileAnalysis = { rawSamples: filtered, env, fs: actualFs, result };
+      drawFileWave(filtered);
+      drawFileEnvelope(env, actualFs, result);
+
+      if (!result) {
+        fileRpmEl.textContent = '--.-';
+        filePeriodEl.textContent = '-.- 초';
+        setConfidenceColor(fileConfEl, 0);
+        filePeakLabel.textContent = '-';
+        fileStatusEl.textContent = '주기를 검출하지 못했습니다. 필터 대역을 변경해 보세요.';
+        return;
+      }
+
+      setConfidenceColor(fileConfEl, result.confidence);
+
+      if (result.confidence >= 20 && result.rpm >= MIN_RPM && result.rpm <= MAX_RPM) {
+        fileRpmEl.textContent = result.rpm.toFixed(1);
+        filePeriodEl.textContent = `${result.revPeriodSec.toFixed(2)} 초`;
+        filePeakLabel.textContent = `펄스 주기 ${result.pulsePeriodSec.toFixed(2)}초`;
+        fileStatusEl.textContent = result.confidence >= 45
+          ? '분석 완료: 아래 포락선 그래프의 점선이 봉우리와 일치하는지 확인하세요.'
+          : '신뢰도가 다소 낮습니다. 필터 대역을 바꾸거나 배경소음이 적은 구간을 녹음해 보세요.';
+      } else {
+        fileRpmEl.textContent = '--.-';
+        filePeriodEl.textContent = '-.- 초';
+        filePeakLabel.textContent = '검출 약함';
+        fileStatusEl.textContent = '15~150 RPM 범위에서 뚜렷한 주기 신호를 찾지 못했습니다.';
+      }
+    }
+
+    function drawFileWave(samples) {
+      const w = fileWaveCanvas.clientWidth;
+      const h = fileWaveCanvas.clientHeight;
+      if (w === 0 || !samples || samples.length === 0) return;
+      const ctx = fileWaveCanvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+
+      // 중앙선
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, h / 2);
+      ctx.lineTo(w, h / 2);
+      ctx.stroke();
+
+      // 픽셀별 min/max 피크 렌더링
+      const pixels = Math.floor(w);
+      const step = Math.max(1, Math.floor(samples.length / pixels));
+
+      let globalMax = 0.01;
+      for (let i = 0; i < samples.length; i += Math.max(1, Math.floor(samples.length / 4000))) {
+        const a = Math.abs(samples[i]);
+        if (a > globalMax) globalMax = a;
+      }
+
+      ctx.strokeStyle = '#a78bfa';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = 0; x < pixels; x++) {
+        const start = x * step;
+        const end = Math.min(start + step, samples.length);
+        let min = 1, max = -1;
+        for (let i = start; i < end; i++) {
+          const v = samples[i];
+          if (v < min) min = v;
+          if (v > max) max = v;
+        }
+        const yTop = h / 2 - (max / globalMax) * (h * 0.44);
+        const yBot = h / 2 - (min / globalMax) * (h * 0.44);
+        ctx.moveTo(x, yTop);
+        ctx.lineTo(x, yBot);
+      }
+      ctx.stroke();
+    }
+
+    function drawFileEnvelope(env, fs, result) {
+      const w = fileEnvCanvas.clientWidth;
+      const h = fileEnvCanvas.clientHeight;
+      if (w === 0 || !env || env.length < 2) return;
+      const ctx = fileEnvCanvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+
+      let maxV = 0.001;
+      for (let i = 0; i < env.length; i++) {
+        if (env[i] > maxV) maxV = env[i];
+      }
+
+      // 검출된 주기 점선 오버레이
+      if (result && result.confidence >= 20 && result.pulsePeriodSec > 0) {
+        const periodSamples = result.pulsePeriodSec * fs;
+        // 첫 주기 내 최대 피크 위치 기준 정렬
+        let anchorIdx = 0;
+        let anchorMax = -1;
+        const firstLimit = Math.min(env.length, Math.ceil(periodSamples));
+        for (let i = 0; i < firstLimit; i++) {
+          if (env[i] > anchorMax) {
+            anchorMax = env[i];
+            anchorIdx = i;
+          }
+        }
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(34, 197, 94, 0.55)';
+        ctx.setLineDash([4, 4]);
+        ctx.lineWidth = 1.2;
+        for (let idx = anchorIdx; idx < env.length; idx += periodSamples) {
+          const x = (idx / (env.length - 1)) * w;
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 포락선 그리기
+      ctx.beginPath();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.8;
+      for (let i = 0; i < env.length; i++) {
+        const x = (i / (env.length - 1)) * w;
+        const y = h - (env[i] / maxV) * (h - 14) - 7;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  </script>
+</body>
+</html>
