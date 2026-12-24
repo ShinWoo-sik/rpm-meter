@@ -154,7 +154,7 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 7px 10px;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
     }
 
     .action-btn {
@@ -255,13 +255,29 @@
       font-weight: 600;
     }
 
-    /* 하단 작성자 정보 */
+    /* 하단 작성자 및 보안 안내 푸터 */
     footer {
       text-align: center;
-      font-size: 0.76rem;
-      color: var(--muted);
-      padding: 6px 0 10px;
-      opacity: 0.85;
+      padding: 10px 4px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .footer-author {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: #e2e8f0;
+      letter-spacing: 0.2px;
+    }
+    .footer-author .sep {
+      margin: 0 8px;
+      color: #64748b;
+      font-weight: 400;
+    }
+    .footer-notice {
+      font-size: 0.74rem;
+      color: #94a3b8;
+      line-height: 1.4;
     }
   </style>
 </head>
@@ -281,41 +297,16 @@
 
     <!-- 1. 실시간 측정 화면 -->
     <section id="screen-live" class="screen active">
-      <div class="card">
-        <div class="rpm-display">
-          <div id="liveRpm" class="rpm-value">--.-</div>
-          <div class="rpm-unit">RPM</div>
-        </div>
-        <div class="metrics">
-          <div class="metric-box">
-            <div class="metric-label">회전 주기</div>
-            <div id="livePeriod" class="metric-val">-.- 초</div>
-          </div>
-          <div class="metric-box">
-            <div class="metric-label">주기 신뢰도</div>
-            <div id="liveConf" class="metric-val">0%</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card graph-group">
-        <div>
-          <div class="canvas-label">
-            <span>실시간 소리 파형 (필터 통과)</span>
-            <span id="liveDb">대기 중</span>
-          </div>
-          <canvas id="liveWaveCanvas"></canvas>
-        </div>
-        <div>
-          <div class="canvas-label">
-            <span>음량 포락선 (최근 12초)</span>
-            <span id="liveBufStatus">0.0s / 12s</span>
-          </div>
-          <canvas id="liveEnvCanvas"></canvas>
-        </div>
-      </div>
-
+      <!-- 옵션 선택 및 측정 시작 버튼 (상단 배치) -->
       <div class="card controls">
+        <div class="row">
+          <label for="liveSpeedMode">속도 구간 (버퍼 자동 설정)</label>
+          <select id="liveSpeedMode">
+            <option value="low">저속 (15 ~ 30 RPM · 24초)</option>
+            <option value="mid" selected>중속 (30 ~ 80 RPM · 12초)</option>
+            <option value="high">고속 (80 ~ 150 RPM · 8초)</option>
+          </select>
+        </div>
         <div class="row">
           <label for="livePulses">1회전당 소리 횟수 (분주비)</label>
           <select id="livePulses">
@@ -335,6 +326,42 @@
         </div>
         <button id="toggleBtn" class="action-btn btn-start">측정 시작</button>
         <div id="liveStatus" class="status">마이크 권한을 허용하고 장비 근처에 대세요.</div>
+      </div>
+
+      <!-- RPM 결과 표시 -->
+      <div class="card">
+        <div class="rpm-display">
+          <div id="liveRpm" class="rpm-value">--.-</div>
+          <div class="rpm-unit">RPM (3초 주기 갱신)</div>
+        </div>
+        <div class="metrics">
+          <div class="metric-box">
+            <div class="metric-label">회전 주기</div>
+            <div id="livePeriod" class="metric-val">-.- 초</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">주기 신뢰도</div>
+            <div id="liveConf" class="metric-val">0%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 파형 및 포락선 그래프 -->
+      <div class="card graph-group">
+        <div>
+          <div class="canvas-label">
+            <span>실시간 소리 파형 (필터 통과)</span>
+            <span id="liveDb">대기 중</span>
+          </div>
+          <canvas id="liveWaveCanvas"></canvas>
+        </div>
+        <div>
+          <div class="canvas-label">
+            <span id="liveEnvTitle">음량 포락선 (최근 12초)</span>
+            <span id="liveBufStatus">0.0s / 12s</span>
+          </div>
+          <canvas id="liveEnvCanvas"></canvas>
+        </div>
       </div>
     </section>
 
@@ -384,6 +411,14 @@
       </div>
 
       <div class="card controls">
+        <div class="row">
+          <label for="fileSpeedMode">속도 구간</label>
+          <select id="fileSpeedMode">
+            <option value="low">저속 (15 ~ 30 RPM)</option>
+            <option value="mid" selected>중속 (30 ~ 80 RPM)</option>
+            <option value="high">고속 (80 ~ 150 RPM)</option>
+          </select>
+        </div>
         <div class="row">
           <label for="filePulses">1회전당 소리 횟수 (분주비)</label>
           <select id="filePulses">
@@ -440,8 +475,8 @@
         <h2>3. 현장 측정 정확도를 높이는 팁</h2>
         <ul class="guide-list tip-list">
           <li>
-            <strong>초기 10~12초는 가만히 대기</strong>
-            15~30 RPM처럼 느린 장비는 1회전에 2~4초가 걸립니다. 최소 2~3회전 이상 데이터가 쌓여야 신뢰도가 올라가므로 10초 이상 측정하세요.
+            <strong>장비 속도에 맞는 구간 선택</strong>
+            15~30 RPM 저속 장비는 1회전에 2~4초가 걸리므로 <strong>저속 모드(24초 버퍼)</strong>를 선택해 충분한 회전 주기를 확보하세요.
           </li>
           <li>
             <strong>두 가지 그래프를 눈으로 확인</strong>
@@ -464,16 +499,21 @@
     </section>
 
     <footer>
-      작성자: Naches &middot; 2026-12-20
+      <div class="footer-author">Created by Naches<span class="sep">|</span>2026.12.25</div>
+      <div class="footer-notice">※ 모든 음향 데이터는 기기 내부에서만 분석되며 외부로 전송되지 않습니다.</div>
     </footer>
   </div>
 
   <script>
-    const MIN_RPM = 15;
-    const MAX_RPM = 150;
-    const BUFFER_SECONDS = 12;
     const SAMPLE_INTERVAL_MS = 20; // 50Hz 포락선 샘플링
+    const UPDATE_TICKS = 150;      // 20ms * 150 = 3초마다 RPM 갱신
     const MAX_FILE_SEC = 60;       // 파일 분석 최대 구간(초)
+
+    const SPEED_MODES = {
+      low:  { minRpm: 15, maxRpm: 30,  bufferSec: 24, minWaitSec: 8 },
+      mid:  { minRpm: 30, maxRpm: 80,  bufferSec: 12, minWaitSec: 5 },
+      high: { minRpm: 80, maxRpm: 150, bufferSec: 8,  minWaitSec: 4 }
+    };
 
     // --- 화면 전환 탭 로직 ---
     const tabBtns = document.querySelectorAll('.tab-btn');
@@ -524,7 +564,7 @@
     resizeAllCanvases();
 
     // --- 공통 자기상관 RPM 추정 엔진 ---
-    function estimateRpmFromEnvelope(rawEnv, fs, pulses) {
+    function estimateRpmFromEnvelope(rawEnv, fs, pulses, minRpm, maxRpm) {
       const n = rawEnv.length;
       if (n < 50) return null;
 
@@ -539,8 +579,8 @@
       }
 
       // 2. 탐색 Lag 범위
-      const minPulsePeriod = 60 / (MAX_RPM * pulses);
-      const maxPulsePeriod = 60 / (MIN_RPM * pulses);
+      const minPulsePeriod = 60 / (maxRpm * pulses);
+      const maxPulsePeriod = 60 / (minRpm * pulses);
       const minLag = Math.max(3, Math.floor(minPulsePeriod * fs));
       const maxLag = Math.min(Math.floor(n * 0.65), Math.ceil(maxPulsePeriod * fs));
       if (maxLag <= minLag) return null;
@@ -621,13 +661,30 @@
     const livePeriodEl = document.getElementById('livePeriod');
     const liveConfEl = document.getElementById('liveConf');
     const liveDbEl = document.getElementById('liveDb');
+    const liveEnvTitleEl = document.getElementById('liveEnvTitle');
     const liveBufStatusEl = document.getElementById('liveBufStatus');
     const liveStatusEl = document.getElementById('liveStatus');
+    const liveSpeedModeEl = document.getElementById('liveSpeedMode');
     const livePulsesEl = document.getElementById('livePulses');
     const liveBandEl = document.getElementById('liveBand');
     const toggleBtn = document.getElementById('toggleBtn');
     const liveWaveCanvas = document.getElementById('liveWaveCanvas');
     const liveEnvCanvas = document.getElementById('liveEnvCanvas');
+
+    function getLiveMode() {
+      return SPEED_MODES[liveSpeedModeEl.value];
+    }
+
+    function updateLiveModeLabels() {
+      const mode = getLiveMode();
+      liveEnvTitleEl.textContent = `음량 포락선 (최근 ${mode.bufferSec}초)`;
+      if (!isRunning) {
+        liveBufStatusEl.textContent = `0.0s / ${mode.bufferSec}s`;
+      }
+      rpmHistory = [];
+    }
+    liveSpeedModeEl.addEventListener('change', updateLiveModeLabels);
+    livePulsesEl.addEventListener('change', () => { rpmHistory = []; });
 
     function applyLiveBand() {
       if (!highpass || !lowpass) return;
@@ -669,14 +726,16 @@
         rpmHistory = [];
         isRunning = true;
 
+        const mode = getLiveMode();
         toggleBtn.textContent = '측정 중지';
         toggleBtn.className = 'action-btn btn-stop';
-        liveStatusEl.textContent = '초기 데이터 수집 중... (약 6~10초 소요)';
+        liveStatusEl.textContent = `초기 데이터 수집 중... (약 ${mode.minWaitSec}초 후 첫 결과 표시)`;
 
         const timeBuf = new Float32Array(analyser.fftSize);
         let tick = 0;
 
         timerId = setInterval(() => {
+          const curMode = getLiveMode();
           analyser.getFloatTimeDomainData(timeBuf);
           let sumSq = 0;
           for (let i = 0; i < timeBuf.length; i++) sumSq += timeBuf[i] * timeBuf[i];
@@ -687,14 +746,20 @@
           const now = performance.now();
           envData.push({ t: now, v: rms });
 
-          const cutoff = now - BUFFER_SECONDS * 1000;
+          const cutoff = now - curMode.bufferSec * 1000;
           while (envData.length > 0 && envData[0].t < cutoff) envData.shift();
 
           drawLiveWave(timeBuf);
           drawLiveEnvelope();
 
           tick++;
-          if (tick % 12 === 0) updateLiveRpm();
+          if (tick % 25 === 0 && envData.length > 1) {
+            const dur = (envData[envData.length - 1].t - envData[0].t) / 1000;
+            liveBufStatusEl.textContent = `${dur.toFixed(1)}s / ${curMode.bufferSec}s`;
+          }
+          if (tick % UPDATE_TICKS === 0) {
+            updateLiveRpm();
+          }
         }, SAMPLE_INTERVAL_MS);
 
       } catch (err) {
@@ -721,20 +786,22 @@
     function updateLiveRpm() {
       const n = envData.length;
       if (n < 50) return;
+
+      const mode = getLiveMode();
       const dur = (envData[n - 1].t - envData[0].t) / 1000;
-      liveBufStatusEl.textContent = `${dur.toFixed(1)}s / ${BUFFER_SECONDS}s`;
-      if (dur < 5.0) return;
+      liveBufStatusEl.textContent = `${dur.toFixed(1)}s / ${mode.bufferSec}s`;
+      if (dur < mode.minWaitSec) return;
 
       const fs = (n - 1) / dur;
       const values = envData.map(d => d.v);
-      const res = estimateRpmFromEnvelope(values, fs, Number(livePulsesEl.value));
+      const res = estimateRpmFromEnvelope(values, fs, Number(livePulsesEl.value), mode.minRpm, mode.maxRpm);
       if (!res) return;
 
       setConfidenceColor(liveConfEl, res.confidence);
 
-      if (res.confidence >= 25 && res.rpm >= MIN_RPM && res.rpm <= MAX_RPM) {
+      if (res.confidence >= 25 && res.rpm >= mode.minRpm && res.rpm <= mode.maxRpm) {
         rpmHistory.push(res.rpm);
-        if (rpmHistory.length > 5) rpmHistory.shift();
+        if (rpmHistory.length > 3) rpmHistory.shift();
         const sorted = [...rpmHistory].sort((a, b) => a - b);
         const stableRpm = sorted[Math.floor(sorted.length / 2)];
 
@@ -744,7 +811,7 @@
           ? '주기 신호가 안정적으로 감지되고 있습니다.'
           : '신호가 다소 약합니다. 마이크를 장비에 더 가까이 대보세요.';
       } else {
-        liveStatusEl.textContent = '뚜렷한 주기 소음이 감지되지 않습니다.';
+        liveStatusEl.textContent = `선택한 구간(${mode.minRpm}~${mode.maxRpm} RPM)에서 뚜렷한 주기가 감지되지 않습니다.`;
       }
     }
 
@@ -755,7 +822,6 @@
       const ctx = liveWaveCanvas.getContext('2d');
       ctx.clearRect(0, 0, w, h);
 
-      // 중앙 기준선
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -763,7 +829,6 @@
       ctx.lineTo(w, h / 2);
       ctx.stroke();
 
-      // 파형 자동 스케일(최소 0.05)
       let peak = 0.05;
       for (let i = 0; i < buf.length; i++) {
         const a = Math.abs(buf[i]);
@@ -817,6 +882,7 @@
     const fileConfEl = document.getElementById('fileConf');
     const fileDurLabel = document.getElementById('fileDurLabel');
     const filePeakLabel = document.getElementById('filePeakLabel');
+    const fileSpeedModeEl = document.getElementById('fileSpeedMode');
     const filePulsesEl = document.getElementById('filePulses');
     const fileBandEl = document.getElementById('fileBand');
     const fileStatusEl = document.getElementById('fileStatus');
@@ -853,6 +919,9 @@
       }
     });
 
+    fileSpeedModeEl.addEventListener('change', () => {
+      if (loadedAudioBuffer) runFileAnalysis();
+    });
     filePulsesEl.addEventListener('change', () => {
       if (loadedAudioBuffer) runFileAnalysis();
     });
@@ -863,6 +932,7 @@
     async function runFileAnalysis() {
       if (!loadedAudioBuffer) return;
 
+      const mode = SPEED_MODES[fileSpeedModeEl.value];
       const sr = loadedAudioBuffer.sampleRate;
       const totalDur = loadedAudioBuffer.duration;
       const analyzeDur = Math.min(totalDur, MAX_FILE_SEC);
@@ -877,7 +947,6 @@
         return;
       }
 
-      // OfflineAudioContext로 실시간과 동일한 대역 통과 필터 적용
       const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
       const offline = new OfflineCtx(1, length, sr);
 
@@ -901,7 +970,6 @@
       const rendered = await offline.startRendering();
       const filtered = rendered.getChannelData(0);
 
-      // 50Hz(20ms) 간격으로 RMS 포락선 추출
       const envFs = 50;
       const hop = Math.max(1, Math.floor(sr / envFs));
       const numFrames = Math.floor(filtered.length / hop);
@@ -919,7 +987,7 @@
 
       const actualFs = sr / hop;
       const pulses = Number(filePulsesEl.value);
-      const result = estimateRpmFromEnvelope(env, actualFs, pulses);
+      const result = estimateRpmFromEnvelope(env, actualFs, pulses, mode.minRpm, mode.maxRpm);
 
       lastFileAnalysis = { rawSamples: filtered, env, fs: actualFs, result };
       drawFileWave(filtered);
@@ -930,24 +998,24 @@
         filePeriodEl.textContent = '-.- 초';
         setConfidenceColor(fileConfEl, 0);
         filePeakLabel.textContent = '-';
-        fileStatusEl.textContent = '주기를 검출하지 못했습니다. 필터 대역을 변경해 보세요.';
+        fileStatusEl.textContent = '주기를 검출하지 못했습니다. 속도 구간이나 필터 대역을 변경해 보세요.';
         return;
       }
 
       setConfidenceColor(fileConfEl, result.confidence);
 
-      if (result.confidence >= 20 && result.rpm >= MIN_RPM && result.rpm <= MAX_RPM) {
+      if (result.confidence >= 20 && result.rpm >= mode.minRpm && result.rpm <= mode.maxRpm) {
         fileRpmEl.textContent = result.rpm.toFixed(1);
         filePeriodEl.textContent = `${result.revPeriodSec.toFixed(2)} 초`;
         filePeakLabel.textContent = `펄스 주기 ${result.pulsePeriodSec.toFixed(2)}초`;
         fileStatusEl.textContent = result.confidence >= 45
           ? '분석 완료: 아래 포락선 그래프의 점선이 봉우리와 일치하는지 확인하세요.'
-          : '신뢰도가 다소 낮습니다. 필터 대역을 바꾸거나 배경소음이 적은 구간을 녹음해 보세요.';
+          : '신뢰도가 다소 낮습니다. 속도 구간이나 필터 대역을 변경해 보세요.';
       } else {
         fileRpmEl.textContent = '--.-';
         filePeriodEl.textContent = '-.- 초';
         filePeakLabel.textContent = '검출 약함';
-        fileStatusEl.textContent = '15~150 RPM 범위에서 뚜렷한 주기 신호를 찾지 못했습니다.';
+        fileStatusEl.textContent = `선택한 구간(${mode.minRpm}~${mode.maxRpm} RPM)에서 뚜렷한 주기 신호를 찾지 못했습니다.`;
       }
     }
 
@@ -958,7 +1026,6 @@
       const ctx = fileWaveCanvas.getContext('2d');
       ctx.clearRect(0, 0, w, h);
 
-      // 중앙선
       ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -966,7 +1033,6 @@
       ctx.lineTo(w, h / 2);
       ctx.stroke();
 
-      // 픽셀별 min/max 피크 렌더링
       const pixels = Math.floor(w);
       const step = Math.max(1, Math.floor(samples.length / pixels));
 
@@ -1008,10 +1074,8 @@
         if (env[i] > maxV) maxV = env[i];
       }
 
-      // 검출된 주기 점선 오버레이
       if (result && result.confidence >= 20 && result.pulsePeriodSec > 0) {
         const periodSamples = result.pulsePeriodSec * fs;
-        // 첫 주기 내 최대 피크 위치 기준 정렬
         let anchorIdx = 0;
         let anchorMax = -1;
         const firstLimit = Math.min(env.length, Math.ceil(periodSamples));
@@ -1036,7 +1100,6 @@
         ctx.restore();
       }
 
-      // 포락선 그리기
       ctx.beginPath();
       ctx.strokeStyle = '#38bdf8';
       ctx.lineWidth = 1.8;
